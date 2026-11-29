@@ -2,6 +2,28 @@
 
 ## Overview
 
+### Setup
+
+This project uses the `cryptography` library from Python which
+isn't a built-in.
+
+Create a virtual environment (called `venv` below) by running the
+following command in the repository root.
+```
+python -m venv venv
+```
+
+Activate it by running the following command (in PowerShell) from
+the root of the repository.
+```
+.\venv\Scripts\Activate.ps1
+```
+
+Install the requirements.
+```
+pip install -r requirements.txt
+```
+
 ### DNS Record Structure
 
 A DNS record contains the following data:
