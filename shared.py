@@ -33,6 +33,16 @@ def create_success_response(query, *, record_data, ttl, key_id, public_key,
 
 
 def canonicalize_record(response):
+    """Encode the signed record fields in their fixed, pipe-delimited order."""
+    text_fields = ("name", "record_type", "record_data", "key_id")
+    time_fields = ("inception", "expiration")
+    for field in text_fields:
+        if not isinstance(response[field], str):
+            raise ValueError(f"{field} must be a string")
+    for field in time_fields:
+        if type(response[field]) is not int:
+            raise ValueError(f"{field} must be an integer")
+
     fields = [
         response["name"],
         response["record_type"],

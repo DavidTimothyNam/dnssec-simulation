@@ -60,7 +60,14 @@ The canonical record will use the following format:
 
 `owner_name|record_type|record_data|key_id|inception|expiration`
 
-Field values must not contain `|`, since it separates the fields.
+Restrictions on field names:
+- Field values must not contain `|`, since it separates the fields.
+- The `name`, `record_type`, `record_data`, and `key_id` fields are strings.
+- `inception` and `expiration` are integer Unix timestamps in seconds.
+
+The timestamps are written as decimal numbers, the fields are joined in the order
+shown above, and the result is encoded as UTF-8 bytes. String values are used
+exactly as provided; this function does not change capitalization or spacing.
 
 The server will sign this representation using its private key and SHA-256.
 The client reconstructs the same representation and verifies the signature
