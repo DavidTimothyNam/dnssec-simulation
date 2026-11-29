@@ -60,6 +60,8 @@ The canonical record will use the following format:
 
 `owner_name|record_type|record_data|key_id|inception|expiration`
 
+Field values must not contain `|`, since it separates the fields.
+
 The server will sign this representation using its private key and SHA-256.
 The client reconstructs the same representation and verifies the signature
 using the trusted public key.

@@ -41,4 +41,6 @@ def canonicalize_record(response):
         str(response["inception"]),
         str(response["expiration"]),
     ]
+    if any("|" in field for field in fields):
+        raise ValueError("Canonical record fields must not contain '|'")
     return "|".join(fields).encode("utf-8")
