@@ -16,7 +16,7 @@ def canonicalize_record(response):
     fields = [
         response["name"],
         response["record_type"],
-        response["address"],
+        response["record_data"],
         response["key_id"],
         str(response["inception"]),
         str(response["expiration"])
@@ -29,7 +29,7 @@ query = create_query("www.example.com")
 sample_response = {
         "name": "www.example.com",
         "record_type": "A",
-        "address": "192.168.1.10",
+        "record_data": "192.168.1.10",
         "key_id": "test-key",
         "inception": 1000000000,
         "expiration": 2000000000

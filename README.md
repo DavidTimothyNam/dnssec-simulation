@@ -33,7 +33,7 @@ A DNS record contains the following data:
 
 The query will contain the following data:
 - `type` (ex: `DNS_QUERY`)
-- `transation_id` (UUID)
+- `transaction_id` (UUID)
 - `name` (ex: `www.example.com`)
 - `record_type` (ex: `A`)
 - `nonce` (random hexadecimal string)
@@ -44,7 +44,7 @@ The response will contain the following data:
 - `nonce` (matching the query)
 - `name` (ex: `www.example.com`)
 - `record_type` (ex: `A`)
-- `address` (ex: `192.168.1.10`)
+- `record_data` (ex: `192.168.1.10`)
 - `ttl` (time to live, in seconds)
 - `key_id` (identifier of the signing key)
 - `public_key` (server's public key)
