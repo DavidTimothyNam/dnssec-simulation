@@ -1,16 +1,4 @@
-from shared import create_query, create_success_response
-
-def canonicalize_record(response):
-    fields = [
-        response["name"],
-        response["record_type"],
-        response["record_data"],
-        response["key_id"],
-        str(response["inception"]),
-        str(response["expiration"])
-    ]
-
-    return "|".join(fields).encode("utf-8")
+from shared import canonicalize_record, create_query, create_success_response
 
 query = create_query("www.example.com")
 

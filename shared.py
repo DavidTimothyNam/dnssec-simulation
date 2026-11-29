@@ -30,3 +30,15 @@ def create_success_response(query, *, record_data, ttl, key_id, public_key,
         "expiration": expiration,
         "status": "SUCCESS",
     }
+
+
+def canonicalize_record(response):
+    fields = [
+        response["name"],
+        response["record_type"],
+        response["record_data"],
+        response["key_id"],
+        str(response["inception"]),
+        str(response["expiration"]),
+    ]
+    return "|".join(fields).encode("utf-8")
