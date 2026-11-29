@@ -69,7 +69,8 @@ The timestamps are written as decimal numbers, the fields are joined in the orde
 shown above, and the result is encoded as UTF-8 bytes. String values are used
 exactly as provided; this function does not change capitalization or spacing.
 
-The server will sign this representation using its private key and SHA-256.
+The server will sign this representation using an RSA private key (at least
+2048 bits), RSA-PSS padding with MGF1 and a 32-byte salt, and SHA-256.
 The client reconstructs the same representation and verifies the signature
 using the trusted public key.
 

@@ -1,6 +1,9 @@
 import secrets
 import uuid
 
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.asymmetric import padding
+
 
 def create_query(domain, record_type="A"):
     return {
@@ -54,3 +57,16 @@ def canonicalize_record(response):
     if any("|" in field for field in fields):
         raise ValueError("Canonical record fields must not contain '|'")
     return "|".join(fields).encode("utf-8")
+
+
+def sign_record(record, private_key):
+    """Sign a canonical record with an RSA private key and SHA-256."""
+    return private_key.sign(
+        # canonicalize record into a byte string before signing
+        canonicalize_record(record),
+        # mgf1 (based on sha256), random salt with length equivalent to the hash digest
+        # --> the same record twice will produce different signatures
+        padding.PSS(mgf=padding.MGF1(hashes.SHA256()), salt_length=padding.PSS.DIGEST_LENGTH),
+        # select the sha256 hash for the record
+        hashes.SHA256(),
+    )
