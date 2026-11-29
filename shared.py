@@ -10,3 +10,23 @@ def create_query(domain, record_type="A"):
         "record_type": record_type,
         "nonce": secrets.token_hex(16),
     }
+
+
+def create_success_response(query, *, record_data, ttl, key_id, public_key,
+                            signature, inception, expiration):
+    """Build a successful response from a query and an already signed record."""
+    return {
+        "type": "DNS_RESPONSE",
+        "transaction_id": query["transaction_id"],
+        "nonce": query["nonce"],
+        "name": query["name"],
+        "record_type": query["record_type"],
+        "record_data": record_data,
+        "ttl": ttl,
+        "key_id": key_id,
+        "public_key": public_key,
+        "signature": signature,
+        "inception": inception,
+        "expiration": expiration,
+        "status": "SUCCESS",
+    }

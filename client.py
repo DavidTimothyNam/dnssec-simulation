@@ -1,4 +1,4 @@
-from shared import create_query
+from shared import create_query, create_success_response
 
 def canonicalize_record(response):
     fields = [
@@ -14,15 +14,19 @@ def canonicalize_record(response):
 
 query = create_query("www.example.com")
 
-sample_response = {
-        "name": "www.example.com",
-        "record_type": "A",
-        "record_data": "192.168.1.10",
-        "key_id": "test-key",
-        "inception": 1000000000,
-        "expiration": 2000000000
-    }
+sample_response = create_success_response(
+    query,
+    record_data="192.168.1.10",
+    ttl=300,
+    key_id="test-key",
+    public_key="placeholder-public-key",
+    signature="placeholder-signature",
+    inception=1000000000,
+    expiration=2000000000,
+)
 
 c_record = canonicalize_record(sample_response)
 
+print("Query:", query)
+print("Sample response:", sample_response)
 print(c_record)
