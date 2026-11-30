@@ -1,6 +1,7 @@
 import ipaddress
+import time
 
-from shared import canonicalize_record, create_query, create_success_response
+from shared import is_public_key_trusted
 
 
 def validate_response_matches_query(query, response):
@@ -31,40 +32,21 @@ def validate_response_contents(query, response):
         raise ValueError("Response record data is not a valid IPv4 address") from None
 
 
-query = create_query("www.example.com")
+def validate_validity_period(response):
+    """Reject a record outside its signed validity period."""
+    inception = response.get("inception")
+    expiration = response.get("expiration")
+    if type(inception) is not int or type(expiration) is not int:
+        raise ValueError("Validity times must be integer Unix timestamps")
+    if inception >= expiration:
+        raise ValueError("Expiration must be after inception")
+    if not inception <= time.time() < expiration:
+        raise ValueError("Response is not within its validity period")
 
-sample_response = create_success_response(
-    query,
-    record_data="192.168.1.10",
-    ttl=300,
-    key_id="test-key",
-    public_key="placeholder-public-key",
-    signature="placeholder-signature",
-    inception=1000000000,
-    expiration=2000000000,
-)
 
-c_record = canonicalize_record(sample_response)
+def validate_public_key_trust(public_key, trusted_fingerprint):
+    """Reject a public key that does not match the configured trust anchor."""
+    if not is_public_key_trusted(public_key, trusted_fingerprint):
+        raise ValueError("Response public key is not trusted")
 
-print("Query:", query)
-print("Sample response:", sample_response)
-print(c_record)
 
-validate_response_matches_query(query, sample_response)
-print("Transaction ID and nonce match")
-validate_response_contents(query, sample_response)
-print("Response contents match the query")
-
-mismatched_response = sample_response.copy()
-mismatched_response["nonce"] = "different-nonce"
-try:
-    validate_response_matches_query(query, mismatched_response)
-except ValueError as error:
-    print("Rejected sample response:", error)
-
-invalid_address_response = sample_response.copy()
-invalid_address_response["record_data"] = "not-an-ip-address"
-try:
-    validate_response_contents(query, invalid_address_response)
-except ValueError as error:
-    print("Rejected sample response:", error)
