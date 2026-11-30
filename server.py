@@ -127,9 +127,14 @@ def handle_query(query, private_key):
 def serve_udp(private_key, host=SERVER_HOST, port=SERVER_PORT):
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
         sock.bind((host, port))
+        # Wake up regularly so Ctrl+C can stop an idle server on Windows.
+        sock.settimeout(0.5)
         print(f"DNS server listening on {host}:{sock.getsockname()[1]}", flush=True)
         while True:
-            packet, sender = sock.recvfrom(MAX_PACKET_SIZE + 1)
+            try:
+                packet, sender = sock.recvfrom(MAX_PACKET_SIZE + 1)
+            except socket.timeout:
+                continue
             query = None
             if len(packet) > MAX_PACKET_SIZE:
                 response = create_error_response(None, "DNS query is too large")
@@ -181,7 +186,10 @@ def main(argv=None, key_path=PRIVATE_KEY_PATH):
     # Share this fingerprint independently so clients can configure their trust anchor.
     print("Server public-key fingerprint:", public_key_fingerprint(private_key.public_key()))
     if not args.init_key:
-        serve_udp(private_key)
+        try:
+            serve_udp(private_key)
+        except KeyboardInterrupt:
+            print("\nServer stopped.")
     return 0
 
 
