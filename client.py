@@ -1,5 +1,10 @@
+import base64
+import binascii
 import ipaddress
 import time
+
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import rsa
 
 from shared import is_public_key_trusted, verify_record
 
@@ -54,5 +59,36 @@ def validate_record_signature(record, signature, public_key):
     """Reject a record whose signature does not match the public key."""
     if not verify_record(record, signature, public_key):
         raise ValueError("Record signature is invalid")
+
+
+def validate_response(query, response, trusted_fingerprint):
+    """Return the address only when the response passes every check."""
+    # reject responses that do not match the query, contain invalid data, or are stale
+    validate_response_matches_query(query, response)
+    validate_response_contents(query, response)
+    validate_validity_period(response)
+
+    # turn the PEM public key and Base64 signature in the response into usable values
+    try:
+        public_key = serialization.load_pem_public_key(response["public_key"].encode("ascii"))
+        signature = base64.b64decode(response["signature"], validate=True)
+    except (KeyError, AttributeError, TypeError, ValueError, UnicodeError, binascii.Error):
+        raise ValueError("Invalid response public key or signature encoding") from None
+
+    # require the project's RSA key type and minimum key size
+    if not isinstance(public_key, rsa.RSAPublicKey) or public_key.key_size < 2048:
+        raise ValueError("Response public key must be RSA with at least 2048 bits")
+
+    # trust the key only if it matches the independently configured fingerprint
+    validate_public_key_trust(public_key, trusted_fingerprint)
+
+    # check the signature over the record, transaction ID, and nonce using that key
+    try:
+        validate_record_signature(response, signature, public_key)
+    except (KeyError, TypeError) as error:
+        raise ValueError("Invalid signed record fields") from error
+
+    # only return the address after all checks have succeeded
+    return response["record_data"]
 
 

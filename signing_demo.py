@@ -20,6 +20,8 @@ record = {
     "key_id": "demo-key",
     "inception": 1000000000,
     "expiration": 2000000000,
+    "transaction_id": "demo-transaction",
+    "nonce": "demo-nonce",
 }
 
 signature = sign_record(record, private_key)

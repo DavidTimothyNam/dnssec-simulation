@@ -58,11 +58,11 @@ The response will contain the following data:
 
 The canonical record will use the following format:
 
-`owner_name|record_type|record_data|key_id|inception|expiration`
+`owner_name|record_type|record_data|key_id|inception|expiration|transaction_id|nonce`
 
 Restrictions on field names:
 - Field values must not contain `|`, since it separates the fields.
-- The `name`, `record_type`, `record_data`, and `key_id` fields are strings.
+- The `name`, `record_type`, `record_data`, `key_id`, `transaction_id`, and `nonce` fields are strings.
 - `inception` and `expiration` are integer Unix timestamps in seconds.
 
 The timestamps are written as decimal numbers, the fields are joined in the order
@@ -73,6 +73,11 @@ The server will sign this representation using an RSA private key (at least
 2048 bits), RSA-PSS padding with MGF1 and a 32-byte salt, and SHA-256.
 The client reconstructs the same representation and verifies the signature
 using the trusted public key.
+The transaction ID and nonce are signed to bind the record to the query;
+each query therefore needs its own signature.
+
+The response's `public_key` is a PEM-encoded SubjectPublicKeyInfo public key
+stored as a JSON string. Its `signature` is a Base64-encoded string.
 
 ### Public-Key Fingerprint
 

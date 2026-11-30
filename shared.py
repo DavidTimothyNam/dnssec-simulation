@@ -38,7 +38,7 @@ def create_success_response(query, *, record_data, ttl, key_id, public_key,
 
 def canonicalize_record(response):
     """Encode the signed record fields in their fixed, pipe-delimited order."""
-    text_fields = ("name", "record_type", "record_data", "key_id")
+    text_fields = ("name", "record_type", "record_data", "key_id", "transaction_id", "nonce")
     time_fields = ("inception", "expiration")
     for field in text_fields:
         if not isinstance(response[field], str):
@@ -54,6 +54,8 @@ def canonicalize_record(response):
         response["key_id"],
         str(response["inception"]),
         str(response["expiration"]),
+        response["transaction_id"],
+        response["nonce"],
     ]
     if any("|" in field for field in fields):
         raise ValueError("Canonical record fields must not contain '|'")
