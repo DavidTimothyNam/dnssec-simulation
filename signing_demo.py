@@ -1,6 +1,12 @@
 from cryptography.hazmat.primitives.asymmetric import rsa
 
-from shared import canonicalize_record, sign_record, verify_record
+from shared import (
+    canonicalize_record,
+    is_public_key_trusted,
+    public_key_fingerprint,
+    sign_record,
+    verify_record,
+)
 
 # this temporary key exists only in memory for this demonstration.
 private_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
@@ -30,6 +36,14 @@ print("Changed address valid:", verify_record(modified_record, signature, privat
 # sign with different key
 other_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
 print("Wrong public key valid:", verify_record(record, signature, other_key.public_key()))
+print("Public key fingerprint:", public_key_fingerprint(private_key.public_key()))
+print("Other key fingerprint: ", public_key_fingerprint(other_key.public_key()))
+
+# the fingerprint temporarily stands in for a trust anchor configured independently.
+# this should happen during initial set up before server and client communicate
+trusted_fingerprint = public_key_fingerprint(private_key.public_key())
+print("Original key trusted:", is_public_key_trusted(private_key.public_key(), trusted_fingerprint))
+print("Other key trusted:", is_public_key_trusted(other_key.public_key(), trusted_fingerprint))
 
 # corrupt the signature
 corrupted_signature = bytes([signature[0] ^ 1]) + signature[1:]

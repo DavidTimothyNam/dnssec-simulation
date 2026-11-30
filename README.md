@@ -74,6 +74,13 @@ The server will sign this representation using an RSA private key (at least
 The client reconstructs the same representation and verifies the signature
 using the trusted public key.
 
+### Public-Key Fingerprint
+
+- Serialize the public key.
+- Calculate SHA-256 over those bytes and represent the digest as lowercase hexadecimal.
+- Configure the trusted fingerprint independently of any response; a key received
+  from the server is trusted only if its fingerprint matches that trust anchor.
+
 
 
 

@@ -2,7 +2,7 @@ import secrets
 import uuid
 
 from cryptography.exceptions import InvalidSignature
-from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import padding
 
 
@@ -85,3 +85,19 @@ def verify_record(record, signature, public_key):
     except InvalidSignature:
         return False
     return True
+
+
+def public_key_fingerprint(public_key):
+    """Return the SHA-256 fingerprint of a public key as hexadecimal."""
+    key_bytes = public_key.public_bytes(
+        encoding=serialization.Encoding.DER,
+        format=serialization.PublicFormat.SubjectPublicKeyInfo,
+    )
+    digest = hashes.Hash(hashes.SHA256())
+    digest.update(key_bytes)
+    return digest.finalize().hex()
+
+
+def is_public_key_trusted(public_key, trusted_fingerprint):
+    """Check a public key against an independently configured fingerprint."""
+    return secrets.compare_digest(public_key_fingerprint(public_key), trusted_fingerprint)
