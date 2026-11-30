@@ -6,7 +6,7 @@ import time
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 
-from shared import is_public_key_trusted, verify_record
+from shared import create_query, is_public_key_trusted, verify_record
 
 
 def validate_response_matches_query(query, response):
@@ -92,3 +92,28 @@ def validate_response(query, response, trusted_fingerprint):
     return response["record_data"]
 
 
+def main():
+    """Prompt for domains until the user exits."""
+    print("DNS security simulation (enter 'quit' to exit)")
+    while True:
+        try:
+            domain = input("Domain name: ").strip()
+        except (EOFError, KeyboardInterrupt):
+            print("\nExiting.")
+            break
+
+        if domain.lower() == "quit":
+            print("Exiting.")
+            break
+        if not domain:
+            print("Enter a domain name or 'quit'.")
+            continue
+
+        # create a query for the future server communication
+        query = create_query(domain)
+        print("Query created:", query)
+        print("Server communication is not yet configured.")
+
+
+if __name__ == "__main__":
+    main()
