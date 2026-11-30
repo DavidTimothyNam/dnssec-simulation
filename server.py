@@ -1,11 +1,13 @@
-# Local DNS records and key helpers for the authoritative simulation server.
+# Local DNS records and signing helpers for the authoritative simulation server.
 
+import base64
+import time
 from pathlib import Path
 
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 
-from shared import public_key_fingerprint
+from shared import create_success_response, public_key_fingerprint, sign_record
 
 
 PRIVATE_KEY_PATH = Path(__file__).with_name("server_private_key.pem")
@@ -58,6 +60,36 @@ def export_public_key(private_key):
         encoding=serialization.Encoding.PEM,
         format=serialization.PublicFormat.SubjectPublicKeyInfo,
     ).decode("ascii")
+
+
+# Sign an A record for this query and build a response the client can validate.
+def create_signed_response(query, private_key):
+    address = lookup_record(query["name"], query["record_type"])
+    now = int(time.time())
+    ttl = 300
+    key_id = public_key_fingerprint(private_key.public_key())
+    record = {
+        "name": query["name"],
+        "record_type": query["record_type"],
+        "record_data": address,
+        "key_id": key_id,
+        "inception": now,
+        "expiration": now + ttl,
+        "transaction_id": query["transaction_id"],
+        "nonce": query["nonce"],
+    }
+    # Signing the transaction ID and nonce binds this answer to this query.
+    signature = base64.b64encode(sign_record(record, private_key)).decode("ascii")
+    return create_success_response(
+        query,
+        record_data=address,
+        ttl=ttl,
+        key_id=key_id,
+        public_key=export_public_key(private_key),
+        signature=signature,
+        inception=record["inception"],
+        expiration=record["expiration"],
+    )
 
 
 if __name__ == "__main__":
