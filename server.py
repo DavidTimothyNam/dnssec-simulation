@@ -1,6 +1,8 @@
 # Local DNS records and signing helpers for the authoritative simulation server.
 
+import argparse
 import base64
+import sys
 import time
 from pathlib import Path
 
@@ -116,6 +118,28 @@ def handle_query(query, private_key):
         return create_error_response(query, str(error))
 
 
-if __name__ == "__main__":
+# Initialize a new key only when requested; otherwise show the saved key's fingerprint.
+def main(argv=None, key_path=PRIVATE_KEY_PATH):
+    parser = argparse.ArgumentParser(description="Set up the DNS simulation server key")
+    parser.add_argument("--init-key", action="store_true", help="create the server signing key once")
+    args = parser.parse_args(argv)
+
+    try:
+        if args.init_key:
+            generate_and_save_key(key_path)
+            print("Server signing key created.")
+        private_key = load_server_key(key_path)
+    except FileExistsError:
+        print("Server signing key already exists; refusing to replace it.", file=sys.stderr)
+        return 1
+    except FileNotFoundError:
+        print("Server signing key not found. Run python server.py --init-key first.", file=sys.stderr)
+        return 1
+
     # Share this fingerprint independently so clients can configure their trust anchor.
-    print("Server public-key fingerprint:", public_key_fingerprint(load_server_key().public_key()))
+    print("Server public-key fingerprint:", public_key_fingerprint(private_key.public_key()))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
