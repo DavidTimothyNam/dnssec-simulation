@@ -1,7 +1,7 @@
 import ipaddress
 import time
 
-from shared import is_public_key_trusted
+from shared import is_public_key_trusted, verify_record
 
 
 def validate_response_matches_query(query, response):
@@ -48,5 +48,11 @@ def validate_public_key_trust(public_key, trusted_fingerprint):
     """Reject a public key that does not match the configured trust anchor."""
     if not is_public_key_trusted(public_key, trusted_fingerprint):
         raise ValueError("Response public key is not trusted")
+
+
+def validate_record_signature(record, signature, public_key):
+    """Reject a record whose signature does not match the public key."""
+    if not verify_record(record, signature, public_key):
+        raise ValueError("Record signature is invalid")
 
 

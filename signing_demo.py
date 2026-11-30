@@ -1,5 +1,6 @@
 from cryptography.hazmat.primitives.asymmetric import rsa
 
+from client import validate_record_signature
 from shared import (
     canonicalize_record,
     is_public_key_trusted,
@@ -26,12 +27,24 @@ signature = sign_record(record, private_key)
 print("Canonical record:", canonicalize_record(record))
 print("Signature valid:", verify_record(record, signature, private_key.public_key()))
 
+# demonstrate the client accepting the original record's signature
+print("Checking the original record with the client validation function:")
+validate_record_signature(record, signature, private_key.public_key())
+print("Accepted: record signature is valid")
+
 # copy the original record and modify it for comparison.
 modified_record = record.copy()
 
 # change record type
 modified_record["record_data"] = "192.168.1.99"
 print("Changed address valid:", verify_record(modified_record, signature, private_key.public_key()))
+
+# demonstrate the client rejecting the modified record
+print("Checking the changed address with the client validation function:")
+try:
+    validate_record_signature(modified_record, signature, private_key.public_key())
+except ValueError as error:
+    print("Rejected:", error)
 
 # sign with different key
 other_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
