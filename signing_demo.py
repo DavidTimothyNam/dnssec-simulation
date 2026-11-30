@@ -1,7 +1,6 @@
-from cryptography.hazmat.primitives import hashes
-from cryptography.hazmat.primitives.asymmetric import padding, rsa
+from cryptography.hazmat.primitives.asymmetric import rsa
 
-from shared import canonicalize_record, sign_record
+from shared import canonicalize_record, sign_record, verify_record
 
 # this temporary key exists only in memory for this demonstration.
 private_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
@@ -18,11 +17,5 @@ record = {
 
 signature = sign_record(record, private_key)
 
-private_key.public_key().verify(
-    signature,
-    canonicalize_record(record),
-    padding.PSS(mgf=padding.MGF1(hashes.SHA256()), salt_length=padding.PSS.DIGEST_LENGTH),
-    hashes.SHA256(),
-)
-
-print("Signature verified for:", canonicalize_record(record))
+print("Canonical record:", canonicalize_record(record))
+print("Signature valid:", verify_record(record, signature, private_key.public_key()))

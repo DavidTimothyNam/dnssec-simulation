@@ -1,6 +1,7 @@
 import secrets
 import uuid
 
+from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import padding
 
@@ -70,3 +71,17 @@ def sign_record(record, private_key):
         # select the sha256 hash for the record
         hashes.SHA256(),
     )
+
+
+def verify_record(record, signature, public_key):
+    """Return whether the signature matches the record and public key."""
+    try:
+        public_key.verify(
+            signature,
+            canonicalize_record(record),
+            padding.PSS(mgf=padding.MGF1(hashes.SHA256()), salt_length=padding.PSS.DIGEST_LENGTH),
+            hashes.SHA256(),
+        )
+    except InvalidSignature:
+        return False
+    return True

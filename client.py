@@ -1,7 +1,4 @@
-from cryptography.hazmat.primitives import hashes
-from cryptography.hazmat.primitives.asymmetric import padding, rsa
-
-from shared import canonicalize_record, create_query, create_success_response, sign_record
+from shared import canonicalize_record, create_query, create_success_response
 
 query = create_query("www.example.com")
 
