@@ -30,7 +30,7 @@ def lookup_record(name, record_type):
     if record_type != "A":
         raise ValueError(f"Unsupported record type: {record_type}")
 
-    # The local table contains only A records; unknown names are a separate error.
+    # The table contains only A records. Report unknown names separately.
     try:
         return DNS_RECORDS[name]
     except KeyError:
@@ -46,7 +46,7 @@ def generate_and_save_key(key_path=PRIVATE_KEY_PATH):
         encryption_algorithm=serialization.NoEncryption(),
     )
 
-    # Never replace a key: clients may already trust its public-key fingerprint.
+    # Never replace a key because clients may already trust its fingerprint.
     with open(key_path, "xb") as key_file:
         key_file.write(pem)
     return private_key
@@ -130,6 +130,7 @@ def serve_udp(private_key, host=SERVER_HOST, port=SERVER_PORT):
         print(f"DNS server listening on {host}:{sock.getsockname()[1]}", flush=True)
         while True:
             packet, sender = sock.recvfrom(MAX_PACKET_SIZE + 1)
+            query = None
             if len(packet) > MAX_PACKET_SIZE:
                 response = create_error_response(None, "DNS query is too large")
             else:
@@ -140,14 +141,26 @@ def serve_udp(private_key, host=SERVER_HOST, port=SERVER_PORT):
                 else:
                     response = handle_query(query, private_key)
 
+            # Log only short, escaped question fields, don't log keys or raw packets.
+            if isinstance(query, dict):
+                name = query.get("name")
+                record_type = query.get("record_type")
+                name = repr(name[:80]) if isinstance(name, str) else "<invalid>"
+                record_type = repr(record_type[:80]) if isinstance(record_type, str) else "<invalid>"
+                print(f"Query: name={name} record_type={record_type}", flush=True)
+            else:
+                print("Query: malformed or oversized", flush=True)
+
             reply = json.dumps(response).encode("utf-8")
             # Never send an oversized reply, even if an error echoes long query fields.
             if len(reply) > MAX_PACKET_SIZE:
-                reply = json.dumps(create_error_response(None, "DNS response is too large")).encode("utf-8")
+                response = create_error_response(None, "DNS response is too large")
+                reply = json.dumps(response).encode("utf-8")
             sock.sendto(reply, sender)
+            print(f"Response sent: {response['status']}", flush=True)
 
 
-# Create a key on request; otherwise load it and start the UDP server.
+# Create a key when requested. Otherwise load it and start the UDP server.
 def main(argv=None, key_path=PRIVATE_KEY_PATH):
     parser = argparse.ArgumentParser(description="Set up the DNS simulation server key")
     parser.add_argument("--init-key", action="store_true", help="create the server signing key once")
