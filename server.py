@@ -2,6 +2,8 @@
 
 import argparse
 import base64
+import json
+import socket
 import sys
 import time
 from pathlib import Path
@@ -13,6 +15,9 @@ from shared import create_success_response, public_key_fingerprint, sign_record
 
 
 PRIVATE_KEY_PATH = Path(__file__).with_name("server_private_key.pem")
+SERVER_HOST = "127.0.0.1"
+SERVER_PORT = 53535
+MAX_PACKET_SIZE = 4096
 
 DNS_RECORDS = {
     "www.example.com": "192.168.1.10",
@@ -118,7 +123,31 @@ def handle_query(query, private_key):
         return create_error_response(query, str(error))
 
 
-# Initialize a new key only when requested; otherwise show the saved key's fingerprint.
+# Receive one JSON query per datagram and send a signed answer or clear error.
+def serve_udp(private_key, host=SERVER_HOST, port=SERVER_PORT):
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+        sock.bind((host, port))
+        print(f"DNS server listening on {host}:{sock.getsockname()[1]}", flush=True)
+        while True:
+            packet, sender = sock.recvfrom(MAX_PACKET_SIZE + 1)
+            if len(packet) > MAX_PACKET_SIZE:
+                response = create_error_response(None, "DNS query is too large")
+            else:
+                try:
+                    query = json.loads(packet.decode("utf-8"))
+                except (UnicodeDecodeError, json.JSONDecodeError):
+                    response = create_error_response(None, "Malformed JSON query")
+                else:
+                    response = handle_query(query, private_key)
+
+            reply = json.dumps(response).encode("utf-8")
+            # Never send an oversized reply, even if an error echoes long query fields.
+            if len(reply) > MAX_PACKET_SIZE:
+                reply = json.dumps(create_error_response(None, "DNS response is too large")).encode("utf-8")
+            sock.sendto(reply, sender)
+
+
+# Create a key on request; otherwise load it and start the UDP server.
 def main(argv=None, key_path=PRIVATE_KEY_PATH):
     parser = argparse.ArgumentParser(description="Set up the DNS simulation server key")
     parser.add_argument("--init-key", action="store_true", help="create the server signing key once")
@@ -138,6 +167,8 @@ def main(argv=None, key_path=PRIVATE_KEY_PATH):
 
     # Share this fingerprint independently so clients can configure their trust anchor.
     print("Server public-key fingerprint:", public_key_fingerprint(private_key.public_key()))
+    if not args.init_key:
+        serve_udp(private_key)
     return 0
 
 
