@@ -19,3 +19,25 @@ signature = sign_record(record, private_key)
 
 print("Canonical record:", canonicalize_record(record))
 print("Signature valid:", verify_record(record, signature, private_key.public_key()))
+
+# copy the original record and modify it for comparison.
+modified_record = record.copy()
+
+# change record type
+modified_record["record_data"] = "192.168.1.99"
+print("Changed address valid:", verify_record(modified_record, signature, private_key.public_key()))
+
+# sign with different key
+other_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+print("Wrong public key valid:", verify_record(record, signature, other_key.public_key()))
+
+# corrupt the signature
+corrupted_signature = bytes([signature[0] ^ 1]) + signature[1:]
+print("Corrupted signature valid:", verify_record(record, corrupted_signature, private_key.public_key()))
+
+# all cases above result in an invalid record
+# Canonical record: b'www.example.com|A|192.168.1.10|demo-key|1000000000|2000000000'
+# Signature valid: True
+# Changed address valid: False
+# Wrong public key valid: False
+# Corrupted signature valid: False
