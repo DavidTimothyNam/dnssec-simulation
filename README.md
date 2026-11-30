@@ -24,10 +24,40 @@ Install the requirements.
 pip install -r requirements.txt
 ```
 
+### Run the server
+
+Create the signing key once from the repository root:
+```
+python server.py --init-key
+```
+
+Start the server in a separate terminal:
+```
+python server.py
+```
+
+- `--init-key` prints the public-key fingerprint and will not replace an existing key.
+- Give the fingerprint to the client separately as its trust anchor. Keep
+  `server_private_key.pem` on the server and out of Git and the submission ZIP.
+- The server listens on `127.0.0.1:53535` until stopped with Ctrl+C.
+- Local A records are `www.example.com` at `192.168.1.10` and
+  `mail.example.com` at `192.168.1.20`.
+- `python server_demo.py` checks signing and validation without networking.
+  The interactive client does not send queries over the network yet.
+
+### UDP message format
+
+- One UTF-8 JSON query per UDP datagram, with one JSON response sent back.
+  Both are limited to 4096 bytes.
+- Queries contain `type`, `transaction_id`, `nonce`, `name`, and `record_type`.
+- Unknown names, unsupported types, and malformed queries return `status`
+  `ERROR` with an `error` message, but no address or signature.
+- The server logs names, record types, and response status, not key material.
+
 ### DNS Record Structure
 
 A DNS record contains the following data:
-- `owner_name` (ex: `www.example.com`)
+- `name` (the owner name, ex: `www.example.com`)
 - `record_type` (ex: `A`)
 - `record_data` (ex: `192.168.1.10`)
 
@@ -58,7 +88,7 @@ The response will contain the following data:
 
 The canonical record will use the following format:
 
-`owner_name|record_type|record_data|key_id|inception|expiration|transaction_id|nonce`
+`name|record_type|record_data|key_id|inception|expiration|transaction_id|nonce`
 
 Restrictions on field names:
 - Field values must not contain `|`, since it separates the fields.
@@ -78,6 +108,10 @@ each query therefore needs its own signature.
 
 The response's `public_key` is a PEM-encoded SubjectPublicKeyInfo public key
 stored as a JSON string. Its `signature` is a Base64-encoded string.
+- Only the eight canonical record fields above are signed. `ttl`, `status`,
+  `type`, `public_key`, and `signature` are not part of the signed record.
+- The client checks the status and compares the public key with its configured
+  fingerprint before accepting an address. Error responses are unsigned.
 
 ### Public-Key Fingerprint
 
