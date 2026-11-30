@@ -92,6 +92,30 @@ def create_signed_response(query, private_key):
     )
 
 
+# Return an error without an address or signature for the client to trust.
+def create_error_response(query, message):
+    response = {"type": "DNS_RESPONSE", "status": "ERROR", "error": message}
+    if isinstance(query, dict):
+        for field in ("transaction_id", "nonce", "name", "record_type"):
+            if isinstance(query.get(field), str):
+                response[field] = query[field]
+    return response
+
+
+# Answer a well-formed query or explain why no signed answer can be returned.
+def handle_query(query, private_key):
+    required_fields = ("transaction_id", "nonce", "name", "record_type")
+    if (not isinstance(query, dict) or query.get("type") != "DNS_QUERY"
+            or any(not isinstance(query.get(field), str) or not query[field]
+                   or "|" in query[field] for field in required_fields)):
+        return create_error_response(query, "Malformed DNS query")
+
+    try:
+        return create_signed_response(query, private_key)
+    except (LookupError, ValueError) as error:
+        return create_error_response(query, str(error))
+
+
 if __name__ == "__main__":
     # Share this fingerprint independently so clients can configure their trust anchor.
     print("Server public-key fingerprint:", public_key_fingerprint(load_server_key().public_key()))
