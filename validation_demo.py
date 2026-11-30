@@ -110,13 +110,70 @@ trusted_fingerprint = public_key_fingerprint(public_key)
 
 # check the complete response and a replay modified for a new query
 print("\nChecking a locally signed response with all validation checks:")
-print("Accepted address:", validate_response(query, signed_response, trusted_fingerprint))
+address = validate_response(query, signed_response, trusted_fingerprint)
+if address != signed_record["record_data"]:
+    raise RuntimeError("The valid response returned an unexpected address")
+print("Accepted address:", address)
+
+
+def show_rejection(description, response, expected_query=query):
+    """Show why a modified response is rejected by the combined validator."""
+    print("\nChecking", description + ":")
+    try:
+        address = validate_response(expected_query, response, trusted_fingerprint)
+    except ValueError as error:
+        print("Rejected:", error)
+        return
+    raise RuntimeError(f"Unexpectedly accepted {description}: {address}")
+
+
+# change signed record fields while retaining the original signature
+for description, changes in (
+    ("a changed IPv4 address", {"record_data": "192.168.1.99"}),
+    ("a changed key identifier", {"key_id": "other-key"}),
+    ("a changed inception time still within the valid period", {"inception": now - 30}),
+):
+    show_rejection(description, {**signed_response, **changes})
+
+# check response and query fields before signature verification
+for description, changes in (
+    ("a different domain name", {"name": "other.example.com"}),
+    ("a different record type", {"record_type": "AAAA"}),
+    ("a malformed IPv4 address", {"record_data": "not-an-ip-address"}),
+    ("a different transaction ID", {"transaction_id": "other-transaction"}),
+    ("a different nonce", {"nonce": "other-nonce"}),
+    ("an unsuccessful status", {"status": "ERROR"}),
+    ("an invalid response type", {"type": "DNS_QUERY"}),
+):
+    show_rejection(description, {**signed_response, **changes})
+
+# check invalid validity periods
+for description, changes in (
+    ("an expired response", {"inception": now - 120, "expiration": now - 60}),
+    ("a response not yet valid", {"inception": now + 60, "expiration": now + 120}),
+    ("an inverted validity period", {"inception": now + 60, "expiration": now - 60}),
+):
+    show_rejection(description, {**signed_response, **changes})
+
+# check an untrusted key, a corrupted signature, and malformed encodings
+other_public_key = rsa.generate_private_key(public_exponent=65537, key_size=2048).public_key()
+other_pem = other_public_key.public_bytes(
+    serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo
+).decode("ascii")
+signature_bytes = base64.b64decode(signature)
+corrupted_signature = bytes([signature_bytes[0] ^ 1]) + signature_bytes[1:]
+for description, changes in (
+    ("a substituted public key", {"public_key": other_pem}),
+    ("a corrupted signature", {"signature": base64.b64encode(corrupted_signature).decode("ascii")}),
+    ("a malformed public key", {"public_key": "not a public key"}),
+    ("a malformed Base64 signature", {"signature": "not base64!"}),
+):
+    show_rejection(description, {**signed_response, **changes})
+
+# check a replay as received and one changed to match a new query
 new_query = create_query(query["name"], query["record_type"])
+show_rejection("a response replayed for a new query", signed_response, new_query)
 replayed_response = signed_response.copy()
 replayed_response["transaction_id"] = new_query["transaction_id"]
 replayed_response["nonce"] = new_query["nonce"]
-print("Checking a replay with transaction ID and nonce changed to match a new query:")
-try:
-    validate_response(new_query, replayed_response, trusted_fingerprint)
-except ValueError as error:
-    print("Rejected replay:", error)
+show_rejection("a replay changed to match the new query", replayed_response, new_query)
