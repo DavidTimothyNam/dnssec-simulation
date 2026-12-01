@@ -5,8 +5,6 @@
 The client requests a local A record and checks the server's signed answer
 before accepting an IP address. The server and client exchange JSON over UDP.
 
-<!--[Client, server, and shared cryptographic module](docs/architecture.png) -->
-
 ## Demo
 
 https://github.com/user-attachments/assets/8c61a9b2-c5b1-43bf-ac20-65b526911d3c
