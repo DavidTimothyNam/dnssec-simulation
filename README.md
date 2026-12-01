@@ -2,6 +2,11 @@
 
 ## Overview
 
+The client requests a local A record and checks the server's signed answer
+before accepting an IP address. The server and client exchange JSON over UDP.
+
+<!--[Client, server, and shared cryptographic module](docs/architecture.png) -->
+
 ### Setup
 
 This project uses the `cryptography` library from Python which
@@ -43,7 +48,31 @@ python server.py
 - Local A records are `www.example.com` at `192.168.1.10` and
   `mail.example.com` at `192.168.1.20`.
 - `python server_demo.py` checks signing and validation without networking.
-  The interactive client does not send queries over the network yet.
+
+### Run the client
+
+With the server running, open another terminal, activate the environment,
+and run:
+```
+python client.py
+```
+
+- Enter the server's public-key fingerprint printed during key setup or startup.
+  Do not copy the key or fingerprint from a DNS response to establish trust.
+- Enter `www.example.com` or `mail.example.com` to request an A record.
+  Enter `quit` to exit.
+- The client prints the address only after validating the response. An unknown
+  name, an untrusted key, or a failed check produces an error instead.
+
+### Key functions
+
+- `server.py` — `lookup_record` finds A records, `create_signed_response` signs
+  an answer, `handle_query` returns an answer or error, and `serve_udp` handles
+  network queries.
+- `client.py` — `exchange_query` sends a query, and `validate_response` checks
+  its contents, trust anchor, signature, and validity before returning an IP.
+- `shared.py` — `canonicalize_record`, `sign_record`, `verify_record`, and
+  `public_key_fingerprint` define the cryptographic format used by both sides.
 
 ### UDP message format
 

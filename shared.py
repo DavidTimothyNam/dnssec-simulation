@@ -6,6 +6,7 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import padding
 
 
+# Create a query with a new transaction ID and nonce for each request.
 def create_query(domain, record_type="A"):
     return {
         "type": "DNS_QUERY",
