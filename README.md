@@ -64,6 +64,21 @@ python client.py
 - The client prints the address only after validating the response. An unknown
   name, an untrusted key, or a failed check produces an error instead.
 
+### Simulate multiple clients
+
+With the server running, activate the virtual environment in another terminal and run:
+
+```powershell
+python multi-client.py --clients 5 --domain www.example.com
+```
+
+Enter the server fingerprint when prompted. Each concurrent client creates its own
+transaction ID and nonce, sends a UDP query, and validates the signed response
+against that fingerprint. The script reports each result and a final count.
+`--clients` defaults to 5 (maximum 100), and `--domain` defaults to
+`www.example.com`. A traced server processes requests sequentially and its
+pauses can cause clients to time out when many requests are sent at once.
+
 ### Trace the exchange
 
 To see the authentication process, start both programs with `--trace`:
