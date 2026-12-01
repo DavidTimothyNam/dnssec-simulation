@@ -1,12 +1,40 @@
 import base64
 import binascii
 import ipaddress
+import json
+import socket
 import time
 
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 
 from shared import create_query, is_public_key_trusted, verify_record
+
+
+# Send one JSON query to the local UDP server and decode its response.
+def exchange_query(query, host="127.0.0.1", port=53535):
+    packet = json.dumps(query).encode("utf-8")
+    if len(packet) > 4096:
+        raise ValueError("DNS query is too large")
+
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+        sock.settimeout(3)
+        sock.connect((host, port))
+        try:
+            sock.send(packet)
+            reply = sock.recv(4097)
+        except socket.timeout:
+            raise TimeoutError("DNS server did not respond") from None
+
+    if len(reply) > 4096:
+        raise ValueError("DNS response is too large")
+    try:
+        response = json.loads(reply.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        raise ValueError("Invalid JSON response from server") from None
+    if not isinstance(response, dict):
+        raise ValueError("DNS response must be a JSON object")
+    return response
 
 
 def validate_response_matches_query(query, response):
@@ -92,9 +120,20 @@ def validate_response(query, response, trusted_fingerprint):
     return response["record_data"]
 
 
+# Ask for a trusted fingerprint before accepting any server answers.
 def main():
     """Prompt for domains until the user exits."""
     print("DNS security simulation (enter 'quit' to exit)")
+    try:
+        trusted_fingerprint = input("Server public-key fingerprint: ").strip().lower()
+    except (EOFError, KeyboardInterrupt):
+        print("\nExiting.")
+        return
+    if len(trusted_fingerprint) != 64 or any(
+            character not in "0123456789abcdef" for character in trusted_fingerprint):
+        print("Enter the 64-character hexadecimal fingerprint from the server setup.")
+        return
+
     while True:
         try:
             domain = input("Domain name: ").strip()
@@ -109,10 +148,21 @@ def main():
             print("Enter a domain name or 'quit'.")
             continue
 
-        # create a query for the future server communication
+        # Only display an address after the signed response passes validation.
         query = create_query(domain)
-        print("Query created:", query)
-        print("Server communication is not yet configured.")
+        try:
+            response = exchange_query(query)
+            if response.get("status") == "ERROR":
+                print("Server error:", response.get("error", "No DNS answer available"))
+                continue
+            address = validate_response(query, response, trusted_fingerprint)
+        except (ValueError, TimeoutError, OSError) as error:
+            print("Query failed:", error)
+            continue
+        except KeyboardInterrupt:
+            print("\nExiting.")
+            break
+        print("Accepted address:", address)
 
 
 if __name__ == "__main__":
