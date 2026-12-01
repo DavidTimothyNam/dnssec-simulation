@@ -11,7 +11,14 @@ from pathlib import Path
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 
-from shared import create_success_response, public_key_fingerprint, sign_record
+from shared import canonicalize_record, create_success_response, public_key_fingerprint, sign_record
+
+
+def trace_step(*values):
+    """Display a trace step with space and time to read it."""
+    print(*values, flush=True)
+    print(flush=True)
+    time.sleep(1)
 
 
 PRIVATE_KEY_PATH = Path(__file__).with_name("server_private_key.pem")
@@ -70,7 +77,7 @@ def export_public_key(private_key):
 
 
 # Sign an A record for this query and build a response the client can validate.
-def create_signed_response(query, private_key):
+def create_signed_response(query, private_key, trace=False):
     address = lookup_record(query["name"], query["record_type"])
     now = int(time.time())
     ttl = 300
@@ -85,8 +92,14 @@ def create_signed_response(query, private_key):
         "transaction_id": query["transaction_id"],
         "nonce": query["nonce"],
     }
+    if trace:
+        trace_step("[server] Lookup result:", address)
+        trace_step("[server] Canonical record (UTF-8):", canonicalize_record(record).decode("utf-8"))
+        trace_step("[server] Signing canonical record with RSA-PSS and SHA-256.")
     # Signing the transaction ID and nonce binds this answer to this query.
     signature = base64.b64encode(sign_record(record, private_key)).decode("ascii")
+    if trace:
+        trace_step("[server] Signature (Base64):", signature)
     return create_success_response(
         query,
         record_data=address,
@@ -110,7 +123,7 @@ def create_error_response(query, message):
 
 
 # Answer a well-formed query or explain why no signed answer can be returned.
-def handle_query(query, private_key):
+def handle_query(query, private_key, trace=False):
     required_fields = ("transaction_id", "nonce", "name", "record_type")
     if (not isinstance(query, dict) or query.get("type") != "DNS_QUERY"
             or any(not isinstance(query.get(field), str) or not query[field]
@@ -118,13 +131,13 @@ def handle_query(query, private_key):
         return create_error_response(query, "Malformed DNS query")
 
     try:
-        return create_signed_response(query, private_key)
+        return create_signed_response(query, private_key, trace=trace)
     except (LookupError, ValueError) as error:
         return create_error_response(query, str(error))
 
 
 # Receive one JSON query per datagram and send a signed answer or clear error.
-def serve_udp(private_key, host=SERVER_HOST, port=SERVER_PORT):
+def serve_udp(private_key, host=SERVER_HOST, port=SERVER_PORT, trace=False):
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
         sock.bind((host, port))
         # Wake up regularly so Ctrl+C can stop an idle server on Windows.
@@ -144,7 +157,9 @@ def serve_udp(private_key, host=SERVER_HOST, port=SERVER_PORT):
                 except (UnicodeDecodeError, json.JSONDecodeError):
                     response = create_error_response(None, "Malformed JSON query")
                 else:
-                    response = handle_query(query, private_key)
+                    if trace:
+                        trace_step("[server] Received query:", json.dumps(query))
+                    response = handle_query(query, private_key, trace=trace)
 
             # Log only short, escaped question fields, don't log keys or raw packets.
             if isinstance(query, dict):
@@ -161,6 +176,8 @@ def serve_udp(private_key, host=SERVER_HOST, port=SERVER_PORT):
             if len(reply) > MAX_PACKET_SIZE:
                 response = create_error_response(None, "DNS response is too large")
                 reply = json.dumps(response).encode("utf-8")
+            if trace:
+                trace_step("[server] Sending response:", reply.decode("utf-8"))
             sock.sendto(reply, sender)
             print(f"Response sent: {response['status']}", flush=True)
 
@@ -169,6 +186,7 @@ def serve_udp(private_key, host=SERVER_HOST, port=SERVER_PORT):
 def main(argv=None, key_path=PRIVATE_KEY_PATH):
     parser = argparse.ArgumentParser(description="Set up the DNS simulation server key")
     parser.add_argument("--init-key", action="store_true", help="create the server signing key once")
+    parser.add_argument("--trace", action="store_true", help="show the query, signing steps, and response")
     args = parser.parse_args(argv)
 
     try:
@@ -187,7 +205,7 @@ def main(argv=None, key_path=PRIVATE_KEY_PATH):
     print("Server public-key fingerprint:", public_key_fingerprint(private_key.public_key()))
     if not args.init_key:
         try:
-            serve_udp(private_key)
+            serve_udp(private_key, trace=args.trace)
         except KeyboardInterrupt:
             print("\nServer stopped.")
     return 0

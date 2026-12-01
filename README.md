@@ -64,6 +64,22 @@ python client.py
 - The client prints the address only after validating the response. An unknown
   name, an untrusted key, or a failed check produces an error instead.
 
+### Trace the exchange
+
+To see the authentication process, start both programs with `--trace`:
+
+```powershell
+python server.py --trace
+# In a second terminal, with the virtual environment activated:
+python client.py --trace
+```
+
+Tracing prints full query and response data to the terminal, including the
+public key and signature, but never the private key. It is optional and the
+normal commands remain unchanged. The client waits up to 10 seconds for a
+response, allowing time for the server trace pauses. Server errors and validation failures stop
+the walkthrough at the point where the exchange fails.
+
 ### Key functions
 
 - `server.py` — `lookup_record` finds A records, `create_signed_response` signs

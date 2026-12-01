@@ -1,3 +1,4 @@
+import argparse
 import base64
 import binascii
 import ipaddress
@@ -8,19 +9,30 @@ import time
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 
-from shared import create_query, is_public_key_trusted, verify_record
+from shared import (canonicalize_record, create_query, is_public_key_trusted,
+                    public_key_fingerprint, verify_record)
+
+
+def trace_step(*values):
+    """Display a trace step with space and time to read it."""
+    print(*values, flush=True)
+    print(flush=True)
+    time.sleep(1)
 
 
 # Send one JSON query to the local UDP server and decode its response.
-def exchange_query(query, host="127.0.0.1", port=53535):
+def exchange_query(query, host="127.0.0.1", port=53535, trace=False):
     packet = json.dumps(query).encode("utf-8")
     if len(packet) > 4096:
         raise ValueError("DNS query is too large")
 
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
-        sock.settimeout(3)
+        # Allow time for the server to display its optional trace steps.
+        sock.settimeout(10)
         sock.connect((host, port))
         try:
+            if trace:
+                trace_step(f"[client] Sending query to {host}:{port}: {packet.decode('utf-8')}")
             sock.send(packet)
             reply = sock.recv(4097)
         except socket.timeout:
@@ -28,6 +40,8 @@ def exchange_query(query, host="127.0.0.1", port=53535):
 
     if len(reply) > 4096:
         raise ValueError("DNS response is too large")
+    if trace:
+        trace_step("[client] Received response:", reply.decode("utf-8", errors="replace"))
     try:
         response = json.loads(reply.decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError):
@@ -89,9 +103,11 @@ def validate_record_signature(record, signature, public_key):
         raise ValueError("Record signature is invalid")
 
 
-def validate_response(query, response, trusted_fingerprint):
+def validate_response(query, response, trusted_fingerprint, trace=False):
     """Return the address only when the response passes every check."""
     # reject responses that do not match the query, contain invalid data, or are stale
+    if trace:
+        trace_step("[client] Checking transaction ID, nonce, record contents, and validity period.")
     validate_response_matches_query(query, response)
     validate_response_contents(query, response)
     validate_validity_period(response)
@@ -108,11 +124,21 @@ def validate_response(query, response, trusted_fingerprint):
         raise ValueError("Response public key must be RSA with at least 2048 bits")
 
     # trust the key only if it matches the independently configured fingerprint
+    if trace:
+        trace_step("[client] Response public-key fingerprint:", public_key_fingerprint(public_key))
+        trace_step("[client] Comparing it with the independently supplied trust anchor.")
     validate_public_key_trust(public_key, trusted_fingerprint)
+    if trace:
+        trace_step("[client] Public key trusted; reconstructing the signed record.")
 
     # check the signature over the record, transaction ID, and nonce using that key
     try:
+        if trace:
+            trace_step("[client] Canonical record (UTF-8):", canonicalize_record(response).decode("utf-8"))
+            trace_step("[client] Verifying the signature with RSA-PSS and SHA-256.")
         validate_record_signature(response, signature, public_key)
+        if trace:
+            trace_step("[client] Signature verified.")
     except (KeyError, TypeError) as error:
         raise ValueError("Invalid signed record fields") from error
 
@@ -121,8 +147,11 @@ def validate_response(query, response, trusted_fingerprint):
 
 
 # Ask for a trusted fingerprint before accepting any server answers.
-def main():
+def main(argv=None):
     """Prompt for domains until the user exits."""
+    parser = argparse.ArgumentParser(description="Query and validate signed DNS simulation records")
+    parser.add_argument("--trace", action="store_true", help="show the query and validation steps")
+    args = parser.parse_args(argv)
     print("DNS security simulation (enter 'quit' to exit)")
     try:
         trusted_fingerprint = input("Server public-key fingerprint: ").strip().lower()
@@ -151,11 +180,11 @@ def main():
         # Only display an address after the signed response passes validation.
         query = create_query(domain)
         try:
-            response = exchange_query(query)
+            response = exchange_query(query, trace=args.trace)
             if response.get("status") == "ERROR":
                 print("Server error:", response.get("error", "No DNS answer available"))
                 continue
-            address = validate_response(query, response, trusted_fingerprint)
+            address = validate_response(query, response, trusted_fingerprint, trace=args.trace)
         except (ValueError, TimeoutError, OSError) as error:
             print("Query failed:", error)
             continue
